@@ -53,6 +53,8 @@ export const fa: I18n = {
     clear: 'پاک کردن',
     notAvailable: 'در دسترس نیست',
     notAvailableIn: 'در مخازن {distro} موجود نیست',
+    noResults: 'نرم‌افزاری مطابق جستجو یافت نشد',
+    noResultsHint: 'کلید واژه دیگری را امتحان کنید یا جستجو را پاک کنید',
   },
 
   footer: {
@@ -97,6 +99,26 @@ export const fa: I18n = {
     flatpakDesc: 'مدیر بسته چندتوزیعی',
   },
 
+  toast: {
+    cleared: '{count} نرم‌افزار پاک شد',
+    appsRemoved: '{count} نرم‌افزار موجود در {distro} حذف شد',
+    selectionRestored: 'انتخاب بازیابی شد',
+    presetApplied: 'پیش‌تنظیم «{name}» اعمال شد',
+    presetDeleted: 'پیش‌تنظیم «{name}» حذف شد',
+    presetSaved: 'پیش‌تنظیم «{name}» ذخیره شد',
+    undo: 'بازگردانی',
+  },
+
+  presets: {
+    save: 'ذخیره انتخاب',
+    name: 'نام پیش‌تنظیم',
+    saved: 'ذخیره شد',
+    load: 'بارگذاری',
+    delete: 'حذف',
+    empty: 'هنوز پیش‌تنظیمی وجود ندارد',
+    emptyHint: 'انتخاب فعلی خود را برای استفاده بعدی ذخیره کنید',
+  },
+
   category: {
     'Web Browsers': 'مرورگرها',
     'Communication': 'ارتباطات',
@@ -113,6 +135,7 @@ export const fa: I18n = {
     'Security': 'امنیت',
     'File Sharing': 'اشتراک فایل',
     'System': 'سیستم',
+    'AI Tools': 'ابزارهای هوش مصنوعی',
   },
 
   flags: {
@@ -159,12 +182,17 @@ export const fa: I18n = {
     alreadyInstalled: 'قبلاً نصب شده؟',
     yesUseIt: 'بله، استفاده کن',
     noInstallIt: 'خیر، نصب کن',
+    whichHelper: 'کدام کمک‌کننده AUR را نصب دارید؟',
+    noHelperSelected: 'ابتدا کمک‌کننده نصب خواهد شد',
+    iDontHave: 'کمک‌کننده‌ای نصب ندارم',
+    changeAnytime: 'هر زمان در پنجره پیش‌نمایش قابل تغییر است',
   },
 
   appBadge: {
     aur: 'AUR',
     flatpak: 'فلت‌پک',
     verified: 'تأیید شده در {source}',
+    installedVia: 'نصب از طریق {target}. به محیط اجرای مناسب نیاز دارد.',
   },
 
   verification: {

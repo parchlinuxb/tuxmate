@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import { HelpCircle, X } from 'lucide-react';
 import { analytics } from '@/lib/analytics';
 import { useI18n } from '@/hooks/useI18n';
@@ -9,13 +10,12 @@ import { useI18n } from '@/hooks/useI18n';
 export function HowItWorks() {
     const { t, fmt, dir } = useI18n();
     const [isOpen, setIsOpen] = useState(false);
-    const [isClosing, setIsClosing] = useState(false);
-    const [mounted, setMounted] = useState(false);
     const triggerRef = useRef<HTMLButtonElement>(null);
-
-    useEffect(() => {
-        setMounted(true);
-    }, []);
+    const mounted = useSyncExternalStore(
+        () => () => {},
+        () => true,
+        () => false
+    );
 
     useEffect(() => {
         if (isOpen) {
@@ -27,6 +27,16 @@ export function HowItWorks() {
             document.body.style.overflow = '';
         };
     }, [isOpen]);
+
+    const handleOpen = () => {
+        setIsOpen(true);
+        analytics.helpOpened();
+    };
+
+    const handleClose = () => {
+        setIsOpen(false);
+        analytics.helpClosed();
+    };
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -51,57 +61,42 @@ export function HowItWorks() {
         return () => document.removeEventListener('keydown', handleKeyDown);
     }, [isOpen]);
 
-    const handleOpen = () => {
-        setIsClosing(false);
-        setIsOpen(true);
-        analytics.helpOpened();
-    };
-
-    const handleClose = () => {
-        setIsClosing(true);
-        analytics.helpClosed();
-        setTimeout(() => {
-            setIsOpen(false);
-            setIsClosing(false);
-        }, 200);
-    };
-
     const isRtl = dir === 'rtl';
 
     const modal = (
-        <>
-            <div
-                className="fixed inset-0 bg-black/30 backdrop-blur-sm z-[99998]"
-                onClick={handleClose}
-                style={{
-                    animation: isClosing
-                        ? 'fadeOut 0.2s ease-out forwards'
-                        : 'fadeIn 0.25s ease-out'
-                }}
-            />
+        <AnimatePresence>
+            {isOpen && (
+                <>
+                    <motion.div
+                        key="help-scrim"
+                        className="fixed inset-0 bg-black/30 backdrop-blur-sm z-[99998]"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.2, ease: 'easeOut' }}
+                        onClick={handleClose}
+                    />
 
-            <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="how-it-works-title"
-                className="fixed bg-[var(--bg-secondary)] border border-[var(--border-primary)] shadow-2xl z-[99999]"
-                style={{
-                    top: '50%',
-                    left: '50%',
-                    transform: 'translate(-50%, -50%)',
-                    borderRadius: '20px',
-                    width: '440px',
-                    maxWidth: 'calc(100vw - 32px)',
-                    maxHeight: 'min(80vh, 650px)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    animation: isClosing
-                        ? 'modalSlideOut 0.2s ease-out forwards'
-                        : 'modalSlideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
-                    overflow: 'hidden',
-                    textAlign: isRtl ? 'right' : 'left',
-                }}
-            >
+                    <div key="help-modal-wrap" className="fixed inset-0 z-[99999] pointer-events-none flex items-center justify-center p-4">
+                        <motion.div
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="how-it-works-title"
+                            className="w-full bg-[var(--bg-secondary)] border border-[var(--border-primary)] shadow-2xl pointer-events-auto"
+                            style={{
+                                borderRadius: '20px',
+                                maxWidth: '440px',
+                                maxHeight: 'min(80vh, 650px)',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                overflow: 'hidden',
+                                textAlign: isRtl ? 'right' : 'left',
+                            }}
+                            initial={{ opacity: 0, scale: 0.96, y: 16 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.96, y: 16 }}
+                            transition={{ type: 'spring', bounce: 0, duration: 0.3 }}
+                        >
                 <div className={`flex items-center justify-between gap-3 px-5 py-4 border-b border-[var(--border-primary)] shrink-0 ${isRtl ? 'flex-row-reverse' : ''}`}>
                     <div className={`flex items-center gap-3 ${isRtl ? 'flex-row-reverse' : ''}`}>
                         <div className="w-10 h-10 rounded-xl bg-[var(--accent)]/15 flex items-center justify-center">
@@ -241,8 +236,11 @@ export function HowItWorks() {
                         </ul>
                     </div>
                 </div>
-            </div>
-        </>
+                    </motion.div>
+                </div>
+            </>
+        )}
+    </AnimatePresence>
     );
 
     return (
@@ -255,7 +253,7 @@ export function HowItWorks() {
                 <HelpCircle className="w-4 h-4" />
                 <span className="hidden sm:inline whitespace-nowrap">{t.app.howItWorks}?</span>
             </button>
-            {isOpen && mounted && typeof document !== 'undefined' && createPortal(modal, document.body)}
+            {mounted && typeof document !== 'undefined' && createPortal(modal, document.body)}
         </>
     );
 }

@@ -36,7 +36,7 @@ describe('Data Module', () => {
                 expect(app.name).toBeTruthy();
                 expect(app.description).toBeTruthy();
                 expect(app.category).toBeTruthy();
-                expect(app.iconUrl).toBeTruthy();
+                expect(app.icon).toBeTruthy();
                 expect(app.targets).toBeDefined();
             });
         });

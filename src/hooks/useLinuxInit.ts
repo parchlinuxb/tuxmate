@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useCallback, useEffect } from 'react';
-import { distros, apps, type DistroId } from '@/lib/data';
+import { distros, apps, type DistroId, type AppData } from '@/lib/data';
 import { isAurPackage } from '@/lib/aur';
 import { isUnfreePackage } from '@/lib/nixUnfree';
 
@@ -17,6 +17,8 @@ export interface UseLinuxInitReturn {
     toggleApp: (appId: string) => void;
     selectAll: () => void;
     clearAll: () => void;
+    replaceSelection: (ids: string[]) => void;
+    addApps: (ids: string[]) => void;
     isAppAvailable: (appId: string) => boolean;
     getPackageName: (appId: string) => string | null;
     generatedCommand: string;
@@ -45,10 +47,14 @@ const STORAGE_KEY_APPS = 'linuxinit_apps';
 const STORAGE_KEY_YAY = 'linuxinit_yay_installed';
 const STORAGE_KEY_HELPER = 'linuxinit_selected_helper';
 
+// npm/script targets install on any distro (universal install methods)
+const hasUniversalTarget = (app: AppData) =>
+    app.targets?.npm !== undefined || app.targets?.script !== undefined;
+
 export function useLinuxInit(): UseLinuxInitReturn {
     const [selectedDistro, setSelectedDistroState] = useState<DistroId>('arch');
     const [selectedApps, setSelectedApps] = useState<Set<string>>(new Set());
-    const [hasYayInstalled, setHasYayInstalled] = useState(false);
+    const [hasYayInstalled, setHasYayInstalled] = useState(true);
     const [selectedHelper, setSelectedHelper] = useState<'yay' | 'paru'>('paru');
     const [hydrated, setHydrated] = useState(false);
 
@@ -74,16 +80,18 @@ export function useLinuxInit(): UseLinuxInitReturn {
                     if (distro === 'arch') {
                         const hasArch = app.targets['arch'] !== undefined && app.targets['arch'] !== null;
                         const hasFlatpak = app.targets['flatpak'] !== undefined && app.targets['flatpak'] !== null;
-                        return hasArch || hasFlatpak;
+                        return hasArch || hasFlatpak || hasUniversalTarget(app);
                     }
                     const pkg = app.targets[distro];
-                    return pkg !== undefined && pkg !== null;
+                    return (pkg !== undefined && pkg !== null) || hasUniversalTarget(app);
                 });
                 setSelectedApps(new Set(validApps));
             }
 
             if (savedYay === 'true') {
                 setHasYayInstalled(true);
+            } else if (savedYay === 'false') {
+                setHasYayInstalled(false);
             }
 
             if (savedHelper === 'paru') {
@@ -155,19 +163,20 @@ export function useLinuxInit(): UseLinuxInitReturn {
         if (!app) return false;
         if (selectedDistro === 'arch') {
             return (app.targets['arch'] !== undefined && app.targets['arch'] !== null)
-                || (app.targets['flatpak'] !== undefined && app.targets['flatpak'] !== null);
+                || (app.targets['flatpak'] !== undefined && app.targets['flatpak'] !== null)
+                || hasUniversalTarget(app);
         }
         const packageName = app.targets[selectedDistro];
-        return packageName !== undefined && packageName !== null;
+        return (packageName !== undefined && packageName !== null) || hasUniversalTarget(app);
     }, [selectedDistro]);
 
     const getPackageName = useCallback((appId: string): string | null => {
         const app = apps.find(a => a.id === appId);
         if (!app) return null;
         if (selectedDistro === 'arch') {
-            return app.targets['arch'] ?? app.targets['flatpak'] ?? null;
+            return app.targets['arch'] ?? app.targets['flatpak'] ?? app.targets['npm'] ?? app.targets['script'] ?? null;
         }
-        return app.targets[selectedDistro] ?? null;
+        return app.targets[selectedDistro] ?? app.targets['npm'] ?? app.targets['script'] ?? null;
     }, [selectedDistro]);
 
     const setSelectedDistro = useCallback((distroId: DistroId) => {
@@ -180,12 +189,12 @@ export function useLinuxInit(): UseLinuxInitReturn {
                     if (distroId === 'arch') {
                         const hasArch = app.targets['arch'] !== undefined && app.targets['arch'] !== null;
                         const hasFlatpak = app.targets['flatpak'] !== undefined && app.targets['flatpak'] !== null;
-                        if (hasArch || hasFlatpak) {
+                        if (hasArch || hasFlatpak || hasUniversalTarget(app)) {
                             newSelected.add(appId);
                         }
                     } else {
                         const packageName = app.targets[distroId];
-                        if (packageName !== undefined && packageName !== null) {
+                        if ((packageName !== undefined && packageName !== null) || hasUniversalTarget(app)) {
                             newSelected.add(appId);
                         }
                     }
@@ -201,10 +210,10 @@ export function useLinuxInit(): UseLinuxInitReturn {
         if (selectedDistro === 'arch') {
             const hasArch = app.targets['arch'] !== undefined && app.targets['arch'] !== null;
             const hasFlatpak = app.targets['flatpak'] !== undefined && app.targets['flatpak'] !== null;
-            if (!hasArch && !hasFlatpak) return;
+            if (!hasArch && !hasFlatpak && !hasUniversalTarget(app)) return;
         } else {
             const pkg = app.targets[selectedDistro];
-            if (pkg === undefined || pkg === null) return;
+            if ((pkg === undefined || pkg === null) && !hasUniversalTarget(app)) return;
         }
 
         setSelectedApps(prev => {
@@ -224,10 +233,10 @@ export function useLinuxInit(): UseLinuxInitReturn {
                 if (selectedDistro === 'arch') {
                     const hasArch = app.targets['arch'] !== undefined && app.targets['arch'] !== null;
                     const hasFlatpak = app.targets['flatpak'] !== undefined && app.targets['flatpak'] !== null;
-                    return hasArch || hasFlatpak;
+                    return hasArch || hasFlatpak || hasUniversalTarget(app);
                 }
                 const pkg = app.targets[selectedDistro];
-                return pkg !== undefined && pkg !== null;
+                return (pkg !== undefined && pkg !== null) || hasUniversalTarget(app);
             })
             .map(app => app.id);
         setSelectedApps(new Set(allAvailable));
@@ -237,15 +246,23 @@ export function useLinuxInit(): UseLinuxInitReturn {
         setSelectedApps(new Set());
     }, []);
 
+    const replaceSelection = useCallback((ids: string[]) => {
+        setSelectedApps(new Set(ids));
+    }, []);
+
+    const addApps = useCallback((ids: string[]) => {
+        setSelectedApps(prev => new Set([...prev, ...ids]));
+    }, []);
+
     const availableCount = useMemo(() => {
         return apps.filter(app => {
             if (selectedDistro === 'arch') {
                 const hasArch = app.targets['arch'] !== undefined && app.targets['arch'] !== null;
                 const hasFlatpak = app.targets['flatpak'] !== undefined && app.targets['flatpak'] !== null;
-                return hasArch || hasFlatpak;
+                return hasArch || hasFlatpak || hasUniversalTarget(app);
             }
             const pkg = app.targets[selectedDistro];
-            return pkg !== undefined && pkg !== null;
+            return (pkg !== undefined && pkg !== null) || hasUniversalTarget(app);
         }).length;
     }, [selectedDistro]);
 
@@ -280,18 +297,28 @@ export function useLinuxInit(): UseLinuxInitReturn {
         const distro = distros.find(d => d.id === selectedDistro);
         if (!distro) return '';
 
+        const npmPkgs: string[] = [];
+        const scriptPkgs: string[] = [];
+        const appendUniversal = (app: AppData) => {
+            if (app.targets.npm) npmPkgs.push(app.targets.npm);
+            if (app.targets.script) scriptPkgs.push(app.targets.script);
+        };
+
+        const commands: string[] = [];
+
         if (selectedDistro === 'arch') {
             // Separate arch native vs flatpak fallback packages
             const archPkgs: string[] = [];
             selectedApps.forEach(appId => {
                 const app = apps.find(a => a.id === appId);
-                if (app) {
-                    const pkg = app.targets['arch'];
-                    if (pkg) archPkgs.push(pkg);
+                if (!app) return;
+                const pkg = app.targets['arch'];
+                if (pkg) {
+                    archPkgs.push(pkg);
+                } else if (!app.targets['flatpak']) {
+                    appendUniversal(app);
                 }
             });
-
-            const commands: string[] = [];
 
             // 1. Pacman/AUR command
             if (archPkgs.length > 0) {
@@ -312,22 +339,35 @@ export function useLinuxInit(): UseLinuxInitReturn {
             if (flatpakFallbackInfo.flatpakPkgs.length > 0) {
                 commands.push(`flatpak install flathub --noninteractive ${flatpakFallbackInfo.flatpakPkgs.join(' ')}`);
             }
+        } else {
+            // Non-arch: native packages + universal fallbacks
+            const packageNames: string[] = [];
+            selectedApps.forEach(appId => {
+                const app = apps.find(a => a.id === appId);
+                if (!app) return;
+                const pkg = app.targets[selectedDistro];
+                if (pkg) {
+                    packageNames.push(pkg);
+                } else {
+                    appendUniversal(app);
+                }
+            });
 
-            return commands.join(' &&\n');
+            if (packageNames.length > 0) {
+                commands.push(`${distro.installPrefix} ${packageNames.join(' ')}`);
+            }
         }
 
-        // Non-arch: original logic
-        const packageNames: string[] = [];
-        selectedApps.forEach(appId => {
-            const app = apps.find(a => a.id === appId);
-            if (app) {
-                const pkg = app.targets[selectedDistro];
-                if (pkg) packageNames.push(pkg);
-            }
-        });
+        // 3. Universal npm/script installs
+        if (npmPkgs.length > 0) {
+            commands.push(`npm install -g ${npmPkgs.join(' ')}`);
+        }
+        if (scriptPkgs.length > 0) {
+            commands.push(scriptPkgs.join(' && '));
+        }
 
-        if (packageNames.length === 0) return '# No packages selected';
-        return `${distro.installPrefix} ${packageNames.join(' ')}`;
+        if (commands.length === 0) return '# No packages selected';
+        return commands.join(' &&\n');
     }, [selectedDistro, selectedApps, aurPackageInfo.hasAur, hasYayInstalled, selectedHelper, flatpakFallbackInfo]);
 
     return {
@@ -337,6 +377,8 @@ export function useLinuxInit(): UseLinuxInitReturn {
         toggleApp,
         selectAll,
         clearAll,
+        replaceSelection,
+        addApps,
         isAppAvailable,
         getPackageName,
         generatedCommand,

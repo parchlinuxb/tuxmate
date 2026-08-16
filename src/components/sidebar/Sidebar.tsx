@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useCallback } from 'react';
-import { Check, Copy, Download, X, Search, ChevronDown, Github, Heart, Eye, Terminal, Trash2 } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { Check, Copy, Download, X, Search, ChevronDown, Github, Heart, Eye, Terminal, Trash2, Bookmark, BookmarkPlus } from 'lucide-react';
 import { distros, type DistroId } from '@/lib/data';
 import { generateInstallScript } from '@/lib/generateInstallScript';
 import { analytics } from '@/lib/analytics';
@@ -10,6 +11,7 @@ import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { DistroIcon } from '@/components/distro/DistroIcon';
 import { HowItWorks } from '@/components/header/HowItWorks';
 import { LocaleToggle } from '@/components/i18n';
+import type { Preset } from '@/hooks/usePresets';
 
 interface SidebarProps {
     selectedDistro: DistroId;
@@ -31,6 +33,10 @@ interface SidebarProps {
     flatpakAppNames?: string[];
     onOpenDrawer: () => void;
     activeShortcut?: string | null;
+    presets: Preset[];
+    onSavePreset: (name: string) => void;
+    onApplyPreset: (preset: Preset) => void;
+    onDeletePreset: (id: string) => void;
 }
 
 export function Sidebar({
@@ -53,9 +59,15 @@ export function Sidebar({
     flatpakAppNames,
     onOpenDrawer,
     activeShortcut,
+    presets,
+    onSavePreset,
+    onApplyPreset,
+    onDeletePreset,
 }: SidebarProps) {
     const [copied, setCopied] = useState(false);
     const [distroOpen, setDistroOpen] = useState(false);
+    const [presetsOpen, setPresetsOpen] = useState(false);
+    const [presetName, setPresetName] = useState('');
     const { t, fmt, dir } = useI18n();
 
     const showAur = selectedDistro === 'arch' && hasAurPackages;
@@ -187,48 +199,53 @@ export function Sidebar({
                         <ChevronDown className={`w-4 h-4 text-[var(--text-muted)] transition-transform duration-200 chevron-icon ${distroOpen ? 'rotate-180' : ''}`} />
                     </button>
 
-                    {distroOpen && (
-                        <div
-                            className="absolute mt-2 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-primary)] overflow-hidden shadow-xl z-50"
-                            style={{
-                                [isRtl ? 'right' : 'left']: '1.25rem',
-                                [isRtl ? 'left' : 'right']: '1.25rem',
-                                animation: 'dropIn 0.2s ease-out',
-                            }}
-                        >
-                            {availableDistros.map((distro) => (
-                                <button
-                                    key={distro.id}
-                                    onClick={() => {
-                                        onDistroSelect(distro.id);
-                                        setDistroOpen(false);
-                                        analytics.distroSelected(distro.name);
-                                    }}
-                                    className={`w-full flex items-center gap-3 py-2.5 px-4 transition-all duration-100 ${isRtl ? 'text-right' : 'text-left'
-                                        } ${selectedDistro === distro.id
-                                            ? ''
-                                            : 'hover:bg-[var(--bg-hover)]'
-                                        }`}
-                                    style={{
-                                        backgroundColor: selectedDistro === distro.id
-                                            ? `color-mix(in srgb, ${distro.color}, transparent 85%)`
-                                            : undefined,
-                                    }}
-                                >
-                                    <div className="w-5 h-5 flex items-center justify-center">
-                                        <DistroIcon url={distro.iconUrl} name={distro.name} size={18} />
-                                    </div>
-                                    <span className={`flex-1 text-sm ${selectedDistro === distro.id
-                                        ? 'text-[var(--text-primary)] font-semibold'
-                                        : 'text-[var(--text-secondary)]'
-                                        }`}>{distro.name}</span>
-                                    {selectedDistro === distro.id && (
-                                        <Check className="w-4 h-4" style={{ color: distro.color }} strokeWidth={2.5} />
-                                    )}
-                                </button>
-                            ))}
-                        </div>
-                    )}
+                    <AnimatePresence initial={false}>
+                        {distroOpen && (
+                            <motion.div
+                                className="absolute mt-2 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-primary)] overflow-hidden shadow-xl z-50"
+                                style={{
+                                    [isRtl ? 'right' : 'left']: '1.25rem',
+                                    [isRtl ? 'left' : 'right']: '1.25rem',
+                                }}
+                                initial={{ opacity: 0, y: -6 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -6 }}
+                                transition={{ type: 'spring', bounce: 0, duration: 0.28 }}
+                            >
+                                {availableDistros.map((distro) => (
+                                    <button
+                                        key={distro.id}
+                                        onClick={() => {
+                                            onDistroSelect(distro.id);
+                                            setDistroOpen(false);
+                                            analytics.distroSelected(distro.name);
+                                        }}
+                                        className={`w-full flex items-center gap-3 py-2.5 px-4 transition-all duration-100 ${isRtl ? 'text-right' : 'text-left'
+                                            } ${selectedDistro === distro.id
+                                                ? ''
+                                                : 'hover:bg-[var(--bg-hover)]'
+                                            }`}
+                                        style={{
+                                            backgroundColor: selectedDistro === distro.id
+                                                ? `color-mix(in srgb, ${distro.color}, transparent 85%)`
+                                                : undefined,
+                                        }}
+                                    >
+                                        <div className="w-5 h-5 flex items-center justify-center">
+                                            <DistroIcon url={distro.iconUrl} name={distro.name} size={18} />
+                                        </div>
+                                        <span className={`flex-1 text-sm ${selectedDistro === distro.id
+                                            ? 'text-[var(--text-primary)] font-semibold'
+                                            : 'text-[var(--text-secondary)]'
+                                            }`}>{distro.name}</span>
+                                        {selectedDistro === distro.id && (
+                                            <Check className="w-4 h-4" style={{ color: distro.color }} strokeWidth={2.5} />
+                                        )}
+                                    </button>
+                                ))}
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
                 </div>
 
                 <div className="mx-5 mb-4 border-t border-[var(--border-primary)]" />
@@ -368,6 +385,100 @@ export function Sidebar({
                             <Trash2 className="w-4 h-4 opacity-60" />
                             <span>{t.sidebar.clearAll}</span>
                         </button>
+                    </div>
+                </div>
+
+                {/* Presets */}
+                <div className="px-5 pb-3">
+                    <div className="relative">
+                        <button
+                            onClick={() => setPresetsOpen(prev => !prev)}
+                            className="w-full flex items-center gap-2.5 px-4 py-3 rounded-xl border border-[var(--border-primary)] bg-[var(--bg-secondary)]/50 hover:bg-[var(--bg-hover)] transition-colors"
+                        >
+                            <Bookmark className="w-4 h-4 text-[var(--text-muted)]" />
+                            <span className={`flex-1 text-sm font-semibold text-[var(--text-primary)] ${isRtl ? 'text-right' : 'text-left'}`}>
+                                {t.presets.saved}
+                            </span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--bg-tertiary)] text-[var(--text-muted)]">
+                                {presets.length}
+                            </span>
+                            <ChevronDown className={`w-4 h-4 text-[var(--text-muted)] chevron-icon transition-transform duration-200 ${presetsOpen ? 'rotate-180' : ''}`} />
+                        </button>
+
+                        <AnimatePresence initial={false}>
+                            {presetsOpen && (
+                                <motion.div
+                                    className="absolute left-0 right-0 mt-2 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-primary)] overflow-hidden shadow-xl z-50"
+                                    initial={{ opacity: 0, y: -6 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0, y: -6 }}
+                                    transition={{ type: 'spring', bounce: 0, duration: 0.28 }}
+                                >
+                                    {selectedCount > 0 && (
+                                        <div className="p-3 border-b border-[var(--border-primary)]">
+                                            <div className={`flex gap-2 ${isRtl ? 'flex-row-reverse' : ''}`}>
+                                                <input
+                                                    type="text"
+                                                    value={presetName}
+                                                    onChange={(e) => setPresetName(e.target.value)}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Enter' && presetName.trim()) {
+                                                            onSavePreset(presetName.trim());
+                                                            setPresetName('');
+                                                            setPresetsOpen(false);
+                                                        }
+                                                    }}
+                                                    placeholder={t.presets.name}
+                                                    className={`flex-1 min-w-0 bg-[var(--bg-tertiary)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)]/40 outline-none rounded-lg px-3 py-2 border border-transparent focus:border-[var(--accent)] transition-colors ${isRtl ? 'text-right' : ''}`}
+                                                />
+                                                <button
+                                                    onClick={() => {
+                                                        if (presetName.trim()) {
+                                                            onSavePreset(presetName.trim());
+                                                            setPresetName('');
+                                                            setPresetsOpen(false);
+                                                        }
+                                                    }}
+                                                    disabled={!presetName.trim()}
+                                                    className="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-[var(--text-primary)] text-[var(--bg-primary)] disabled:opacity-40 disabled:cursor-not-allowed hover:opacity-90 transition-opacity cursor-pointer"
+                                                >
+                                                    <BookmarkPlus className="w-3.5 h-3.5" />
+                                                    {t.presets.save}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+
+                                    {presets.length > 0 ? (
+                                        <div className="max-h-56 overflow-y-auto sidebar-scroll">
+                                            {presets.map((preset) => (
+                                                <div key={preset.id} className={`flex items-center gap-2 px-3 py-2.5 hover:bg-[var(--bg-hover)] transition-colors ${isRtl ? 'flex-row-reverse' : ''}`}>
+                                                    <button
+                                                        onClick={() => { onApplyPreset(preset); setPresetsOpen(false); }}
+                                                        className={`flex-1 min-w-0 text-left text-sm ${isRtl ? 'text-right' : ''} text-[var(--text-secondary)] hover:text-[var(--text-primary)]`}
+                                                    >
+                                                        <span className="block truncate font-medium">{preset.name}</span>
+                                                        <span className="block text-[10px] text-[var(--text-muted)]">{preset.apps.length} app{preset.apps.length !== 1 ? 's' : ''}</span>
+                                                    </button>
+                                                    <button
+                                                        onClick={() => onDeletePreset(preset.id)}
+                                                        className="shrink-0 w-7 h-7 flex items-center justify-center rounded-lg text-[var(--text-muted)]/50 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
+                                                        aria-label={t.presets.delete}
+                                                    >
+                                                        <Trash2 className="w-3.5 h-3.5" />
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="p-4 text-center">
+                                            <p className="text-xs text-[var(--text-muted)]">{t.presets.empty}</p>
+                                            <p className="text-[10px] text-[var(--text-muted)]/50 mt-1">{t.presets.emptyHint}</p>
+                                        </div>
+                                    )}
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
                     </div>
                 </div>
 

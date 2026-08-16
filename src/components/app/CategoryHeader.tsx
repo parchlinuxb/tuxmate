@@ -60,6 +60,7 @@ const categoryColors: Record<string, string> = {
     'Dev: Tools': 'slate',
     'Terminal': 'zinc',
     'CLI Tools': 'gray',
+    'AI Tools': 'fuchsia',
 };
 
 export function CategoryHeader({
@@ -89,31 +90,31 @@ export function CategoryHeader({
             tabIndex={-1}
             aria-expanded={isExpanded}
             aria-label={`${category} category, ${selectedCount} apps selected`}
-            className={`category-header group w-full py-2 flex items-center gap-2.5 text-[13px] font-semibold
-        border-l-4 px-3 mb-2.5
+            className={`category-header group w-full py-2 flex items-center gap-2.5 text-[15px] font-semibold
+        border-l-4 px-3 mb-2
         transition-all duration-200 outline-none rounded-r-md
-        hover:bg-[color-mix(in_srgb,var(--cat-color),transparent_88%)]`}
+        hover:bg-[color-mix(in_srgb,var(--cat-color),transparent_80%)]`}
             style={{
                 color: 'var(--text-primary)',
                 borderColor: hexColor,
                 backgroundColor: isFocused
-                    ? `color-mix(in srgb, ${hexColor}, transparent 80%)`
-                    : `color-mix(in srgb, ${hexColor}, transparent 94%)`,
+                    ? `color-mix(in srgb, ${hexColor}, transparent 75%)`
+                    : `color-mix(in srgb, ${hexColor}, transparent 90%)`,
                 '--cat-color': hexColor,
             } as React.CSSProperties}
         >
             <ChevronRight
-                className={`w-[16px] h-[16px] transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`}
+                className={`w-[18px] h-[18px] transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`}
                 style={{ color: hexColor }}
             />
             {(() => {
                 const Icon = CATEGORY_ICONS[category] || Terminal;
-                return <Icon className="w-[16px] h-[16px]" style={{ color: hexColor }} />;
+                return <Icon className="w-[18px] h-[18px]" style={{ color: hexColor }} />;
             })()}
             <span className="flex-1 text-left">{localizedCategory || category}</span>
             {selectedCount > 0 && (
                 <span
-                    className="text-xs font-bold ml-1.5 px-2 py-0.5 rounded-md"
+                    className="text-sm font-bold ml-1.5 px-2 py-0.5 rounded-md"
                     style={{
                         color: hexColor,
                         backgroundColor: `color-mix(in srgb, ${hexColor}, transparent 85%)`

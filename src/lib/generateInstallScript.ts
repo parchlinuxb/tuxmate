@@ -36,11 +36,20 @@ export function generateSimpleCommand(selectedAppIds: Set<string>, distroId: Dis
     const packages = getSelectedPackages(selectedAppIds, distroId);
     if (packages.length === 0) return '# No packages selected';
 
-    const pkgList = packages.map(p => p.pkg).join(' ');
+    const nativePackages = packages.filter(p => p.method === 'native');
+    const npmPackages = packages.filter(p => p.method === 'npm');
+    const scriptPackages = packages.filter(p => p.method === 'script');
+    const parts: string[] = [];
 
-    switch (distroId) {
-        case 'arch': return `sudo pacman -S --needed --noconfirm ${pkgList}`;
-        case 'flatpak': return `flatpak install flathub -y ${pkgList}`;
-        default: return `# Install: ${pkgList}`;
+    if (nativePackages.length > 0) {
+        const pkgList = nativePackages.map(p => p.pkg).join(' ');
+        switch (distroId) {
+            case 'arch': parts.push(`sudo pacman -S --needed --noconfirm ${pkgList}`); break;
+            case 'flatpak': parts.push(`flatpak install flathub -y ${pkgList}`); break;
+            default: parts.push(`# Install: ${pkgList}`);
+        }
     }
+    if (npmPackages.length > 0) parts.push(`npm install -g ${npmPackages.map(p => p.pkg).join(' ')}`);
+    if (scriptPackages.length > 0) parts.push(scriptPackages.map(p => p.pkg).join(' && '));
+    return parts.join(' &&\n');
 }

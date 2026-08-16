@@ -1,9 +1,12 @@
 // Flatpak script - parallel install when 3+ packages
 
-import { generateAsciiHeader, generateSharedUtils, escapeShellString, type PackageInfo } from './shared';
+import { generateAsciiHeader, generateSharedUtils, generateUniversalInstallFunctions, escapeShellString, type PackageInfo } from './shared';
 
 export function generateFlatpakScript(packages: PackageInfo[]): string {
-    const parallel = packages.length >= 3;
+    const nativePackages = packages.filter(p => p.method === 'native');
+    const npmPackages = packages.filter(p => p.method === 'npm');
+    const scriptPackages = packages.filter(p => p.method === 'script');
+    const parallel = nativePackages.length >= 3;
 
     return generateAsciiHeader('Flatpak', packages.length) + generateSharedUtils(packages.length) + `
 is_installed() { flatpak list --app 2>/dev/null | grep -q "$1"; }
@@ -81,8 +84,7 @@ install_pkg() {
         FAILED+=("$name")
     fi
 }
-`}
-
+`}${generateUniversalInstallFunctions()}
 # ─────────────────────────────────────────────────────────────────────────────
 
 command -v flatpak &>/dev/null || { 
@@ -102,9 +104,11 @@ info "Installing $TOTAL packages"
 echo
 
 ${parallel
-            ? `install_parallel ${packages.map(({ app, pkg }) => `"${escapeShellString(app.name)}|${pkg}"`).join(' ')}`
-            : packages.map(({ app, pkg }) => `install_pkg "${escapeShellString(app.name)}" "${pkg}"`).join('\n')
+            ? `install_parallel ${nativePackages.map(({ app, pkg }) => `"${escapeShellString(app.name)}|${pkg}"`).join(' ')}`
+            : nativePackages.map(({ app, pkg }) => `install_pkg "${escapeShellString(app.name)}" "${pkg}"`).join('\n')
         }
+${npmPackages.map(({ app, pkg }) => `install_npm "${escapeShellString(app.name)}" "${pkg}"`).join('\n')}
+${scriptPackages.map(({ app, pkg }) => `install_script "${escapeShellString(app.name)}" "${escapeShellString(pkg)}"`).join('\n')}
 
 print_summary
 echo

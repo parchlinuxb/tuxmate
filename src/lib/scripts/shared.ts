@@ -2,9 +2,12 @@
 
 import { apps, type DistroId, type AppData } from '../data';
 
+export type InstallMethod = 'native' | 'npm' | 'script';
+
 export interface PackageInfo {
     app: AppData;
     pkg: string;
+    method?: InstallMethod;
 }
 
 // Don't let anyone sneak shell commands through app names :)
@@ -17,11 +20,74 @@ export function escapeShellString(str: string): string {
         .replace(/!/g, '\\!');    // Escape history expansion
 }
 
+// Resolves one install entry per selected app.
+// Native distro package wins; otherwise falls back to universal npm/script.
 export function getSelectedPackages(selectedAppIds: Set<string>, distroId: DistroId): PackageInfo[] {
-    return Array.from(selectedAppIds)
-        .map(id => apps.find(a => a.id === id))
-        .filter((app): app is AppData => !!app && !!app.targets[distroId])
-        .map(app => ({ app, pkg: app.targets[distroId]! }));
+    const result: PackageInfo[] = [];
+    for (const app of apps) {
+        if (!selectedAppIds.has(app.id)) continue;
+        const nativePkg = app.targets[distroId];
+        if (nativePkg) {
+            result.push({ app, pkg: nativePkg, method: 'native' });
+        } else if (app.targets.npm) {
+            result.push({ app, pkg: app.targets.npm, method: 'npm' });
+        } else if (app.targets.script) {
+            result.push({ app, pkg: app.targets.script, method: 'script' });
+        }
+    }
+    return result;
+}
+
+// Bash functions used by any distro script for universal npm/script installs.
+export function generateUniversalInstallFunctions(): string {
+    return `
+install_npm() {
+    local name=$1 pkg=$2
+    CURRENT=$((CURRENT + 1))
+
+    if npm ls -g --depth=0 "$pkg" &>/dev/null; then
+        skip "$name"
+        SKIPPED+=("$name")
+        return 0
+    fi
+
+    show_progress $CURRENT $TOTAL "$name"
+    local start=$(date +%s)
+
+    local output
+    if output=$(with_retry npm install -g "$pkg"); then
+        local elapsed=$(($(date +%s) - start))
+        update_avg_time $elapsed
+        printf "\\r\\033[K"
+        timing "$name" "$elapsed"
+        SUCCEEDED+=("$name")
+    else
+        printf "\\r\\033[K\${RED}✗\${NC} %s\\n" "$name"
+        FAILED+=("$name")
+    fi
+}
+
+install_script() {
+    local name=$1 cmd=$2
+    CURRENT=$((CURRENT + 1))
+
+    show_progress $CURRENT $TOTAL "$name"
+    local start=$(date +%s)
+
+    local output
+    if output=$(with_retry bash -c "$cmd"); then
+        local elapsed=$(($(date +%s) - start))
+        update_avg_time $elapsed
+        printf "\\r\\033[K"
+        timing "$name" "$elapsed"
+        SUCCEEDED+=("$name")
+    else
+        printf "\\r\\033[K\${RED}✗\${NC} %s\\n" "$name"
+        FAILED+=("$name")
+    fi
+}
+
+`;
 }
 
 export function generateAsciiHeader(distroName: string, pkgCount: number): string {

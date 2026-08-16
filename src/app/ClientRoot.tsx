@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { MotionConfig } from 'framer-motion';
 import { I18nProvider, useI18n } from '@/hooks/useI18n';
 
 function DirManager({ children }: { children: React.ReactNode }) {
@@ -16,10 +17,12 @@ function DirManager({ children }: { children: React.ReactNode }) {
 
 export function ClientRoot({ children }: { children: React.ReactNode }) {
   return (
-    <I18nProvider>
-      <DirManager>
-        {children}
-      </DirManager>
-    </I18nProvider>
+    <MotionConfig reducedMotion="user">
+      <I18nProvider>
+        <DirManager>
+          {children}
+        </DirManager>
+      </I18nProvider>
+    </MotionConfig>
   );
 }

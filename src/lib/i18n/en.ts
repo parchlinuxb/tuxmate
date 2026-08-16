@@ -51,6 +51,8 @@ export const en = {
     clear: 'Clear',
     notAvailable: 'unavailable',
     notAvailableIn: 'Not available in {distro} repos',
+    noResults: 'No apps match',
+    noResultsHint: 'Try a different keyword or clear the search',
   },
 
   footer: {
@@ -95,6 +97,26 @@ export const en = {
     flatpakDesc: 'Cross-distribution package manager',
   },
 
+  toast: {
+    cleared: 'Cleared {count} apps',
+    appsRemoved: '{count} apps unavailable on {distro} were removed',
+    selectionRestored: 'Selection restored',
+    presetApplied: 'Preset "{name}" applied',
+    presetDeleted: 'Preset "{name}" deleted',
+    presetSaved: 'Preset "{name}" saved',
+    undo: 'Undo',
+  },
+
+  presets: {
+    save: 'Save selection',
+    name: 'Preset name',
+    saved: 'Saved',
+    load: 'Load',
+    delete: 'Delete',
+    empty: 'No presets yet',
+    emptyHint: 'Save your current selection to reuse it later',
+  },
+
   category: {
     'Web Browsers': 'Web Browsers',
     'Communication': 'Communication',
@@ -111,6 +133,7 @@ export const en = {
     'Security': 'Security',
     'File Sharing': 'File Sharing',
     'System': 'System',
+    'AI Tools': 'AI Tools',
   },
 
   flags: {
@@ -157,12 +180,17 @@ export const en = {
     alreadyInstalled: 'Already installed?',
     yesUseIt: 'Yes, use it',
     noInstallIt: 'No, install it',
+    whichHelper: 'Which AUR helper do you have installed?',
+    noHelperSelected: "We'll install the helper first",
+    iDontHave: "I don't have one installed",
+    changeAnytime: 'Change anytime in the preview window',
   },
 
   appBadge: {
     aur: 'AUR',
     flatpak: 'Flatpak',
     verified: 'Verified on {source}',
+    installedVia: 'Installed via {target}. Requires correct runtime.',
   },
 
   verification: {

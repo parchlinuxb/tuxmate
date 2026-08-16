@@ -931,3 +931,91 @@ body.theme-flash::after {
 [dir="rtl"] .keyboard-grid > * {
     direction: rtl;
 }
+
+/* ===== TYPOGRAPHY ===== */
+
+body {
+    font-optical-sizing: auto;
+    text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4 {
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+}
+
+h1 {
+    letter-spacing: -0.025em;
+}
+
+/* Instant, restrained press feedback (composes with transform, safe for framer/gsap) */
+button:not(:disabled):active,
+[role="button"]:not(:disabled):active {
+    scale: 0.97;
+}
+
+/* ===== ACCESSIBILITY ===== */
+
+/* Visible keyboard focus */
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+/* Reduced motion: kill CSS animations/transitions, reveal GSAP-initial-hidden content */
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+
+    /* Reveal elements whose entrance is driven by GSAP/framer initial states */
+    .app-item,
+    .category-header,
+    .header-animate,
+    .header-controls {
+        opacity: 1 !important;
+        clip-path: none !important;
+        transform: none !important;
+    }
+
+    button:not(:disabled):active,
+    [role="button"]:not(:disabled):active {
+        scale: none;
+    }
+}
+
+/* Reduced transparency: solid backgrounds instead of frosted glass */
+@media (prefers-reduced-transparency: reduce) {
+    .glass-card,
+    .glass-card-hover,
+    .glass-footer,
+    .sidebar,
+    .how-it-works-popup {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        background: var(--bg-secondary) !important;
+    }
+}
+
+/* High contrast: stronger borders for outlined surfaces */
+@media (prefers-contrast: more) {
+    .sidebar,
+    .glass-card,
+    .glass-card-hover,
+    .glass-footer {
+        border-color: var(--border-secondary) !important;
+    }
+
+    .app-item {
+        border-color: color-mix(in srgb, var(--border-secondary), var(--text-muted) 20%) !important;
+    }
+}

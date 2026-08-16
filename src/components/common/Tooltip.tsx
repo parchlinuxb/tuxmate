@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 
 export interface TooltipData {
     text: string;
@@ -18,12 +19,6 @@ interface TooltipProps {
 
 // Floating tooltip with markdown rendering - follows the cursor around
 export function Tooltip({ tooltip, onEnter, onLeave }: TooltipProps) {
-    if (!tooltip) return null;
-
-    // Center horizontally relative to the element
-    const left = tooltip.x;
-    const top = tooltip.y;
-
     // Helper to render markdown content
     const renderContent = (text: string) => {
         // Split by **bold**, `code`, or [link](url)
@@ -67,29 +62,37 @@ export function Tooltip({ tooltip, onEnter, onLeave }: TooltipProps) {
     };
 
     return (
-        <div
-            role="tooltip"
-            className="fixed z-50 pointer-events-auto"
-            style={{
-                left: left,
-                top: top,
-                transform: 'translate(-50%, -100%)',
-                // Using the specific key ensures fresh animation on new tooltip
-                animation: 'tooltipSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards',
-                maxWidth: '400px', // Limit width
-                width: 'max-content'
-            }}
-            onMouseEnter={onEnter}
-            onMouseLeave={onLeave}
-        >
-            <div className="relative mb-2 px-3 py-2 rounded-lg bg-[var(--bg-tertiary)] text-[var(--text-primary)] text-xs font-medium shadow-xl border border-[var(--border-primary)]/40 backdrop-blur-sm whitespace-normal break-words leading-relaxed">
-                {renderContent(tooltip.text)}
+        <AnimatePresence>
+            {tooltip && (
+                <motion.div
+                    key={tooltip.key}
+                    role="tooltip"
+                    className="fixed z-50 pointer-events-auto"
+                    style={{
+                        left: tooltip.x,
+                        top: tooltip.y,
+                        x: '-50%',
+                        y: '-100%',
+                        maxWidth: '400px',
+                        width: 'max-content'
+                    }}
+                    initial={{ opacity: 0, scale: 0.92 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.95 }}
+                    transition={{ type: 'spring', bounce: 0, duration: 0.22 }}
+                    onMouseEnter={onEnter}
+                    onMouseLeave={onLeave}
+                >
+                    <div className="relative mb-2 px-3 py-2 rounded-lg bg-[var(--bg-tertiary)] text-[var(--text-primary)] text-xs font-medium shadow-xl border border-[var(--border-primary)]/40 backdrop-blur-sm whitespace-normal break-words leading-relaxed">
+                        {renderContent(tooltip.text)}
 
-                {/* Arrow pointer */}
-                <div
-                    className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-[var(--bg-tertiary)] border-b border-r border-[var(--border-primary)]/40 rotate-45"
-                />
-            </div>
-        </div>
+                        {/* Arrow pointer */}
+                        <div
+                            className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-[var(--bg-tertiary)] border-b border-r border-[var(--border-primary)]/40 rotate-45"
+                        />
+                    </div>
+                </motion.div>
+            )}
+        </AnimatePresence>
     );
 }

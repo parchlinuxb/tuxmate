@@ -1,11 +1,14 @@
 // Arch script - handles both pacman and AUR packages
 
-import { generateAsciiHeader, generateSharedUtils, escapeShellString, type PackageInfo } from './shared';
+import { generateAsciiHeader, generateSharedUtils, generateUniversalInstallFunctions, escapeShellString, type PackageInfo } from './shared';
 import { isAurPackage } from '../aur';
 
 export function generateArchScript(packages: PackageInfo[], helper: 'yay' | 'paru' = 'yay'): string {
-    const aurPackages = packages.filter(p => isAurPackage(p.pkg));
-    const officialPackages = packages.filter(p => !isAurPackage(p.pkg));
+    const nativePackages = packages.filter(p => p.method === 'native');
+    const npmPackages = packages.filter(p => p.method === 'npm');
+    const scriptPackages = packages.filter(p => p.method === 'script');
+    const aurPackages = nativePackages.filter(p => isAurPackage(p.pkg));
+    const officialPackages = nativePackages.filter(p => !isAurPackage(p.pkg));
 
     return generateAsciiHeader('Arch Linux', packages.length) + generateSharedUtils(packages.length) + `
 is_installed() { pacman -Qi "$1" &>/dev/null; }
@@ -69,7 +72,7 @@ install_aur() {
         FAILED+=("$name")
     fi
 }
-
+` + generateUniversalInstallFunctions() + `
 # ─────────────────────────────────────────────────────────────────────────────
 
 [ "$EUID" -eq 0 ] && { error "Run as regular user, not root."; exit 1; }
@@ -104,6 +107,8 @@ if command -v ${helper} &>/dev/null; then
 ${aurPackages.map(({ app, pkg }) => `    install_aur "${escapeShellString(app.name)}" "${pkg}"`).join('\n')}
 fi
 ` : ''}
+${npmPackages.map(({ app, pkg }) => `install_npm "${escapeShellString(app.name)}" "${pkg}"`).join('\n')}
+${scriptPackages.map(({ app, pkg }) => `install_script "${escapeShellString(app.name)}" "${escapeShellString(pkg)}"`).join('\n')}
 
 print_summary
 `;

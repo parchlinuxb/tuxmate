@@ -29,7 +29,6 @@ interface CommandFooterProps {
     nixPackages: { app: AppData; pkg: string }[];
     showNixGenerator: boolean;
     drawerOpen: boolean;
-    drawerClosing: boolean;
     onOpenDrawer: () => void;
     onCloseDrawer: () => void;
 }
@@ -53,7 +52,6 @@ export function CommandFooter({
     nixPackages,
     showNixGenerator,
     drawerOpen,
-    drawerClosing,
     onOpenDrawer,
     onCloseDrawer,
 }: CommandFooterProps) {
@@ -63,17 +61,15 @@ export function CommandFooter({
 
     const { toggle: toggleTheme } = useTheme();
 
-    const closeDrawer = onCloseDrawer;
-
     // Close drawer on Escape
     useEffect(() => {
         if (!drawerOpen) return;
         const handleEscape = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') closeDrawer();
+            if (e.key === 'Escape') onCloseDrawer();
         };
         document.addEventListener('keydown', handleEscape);
         return () => document.removeEventListener('keydown', handleEscape);
-    }, [drawerOpen, closeDrawer, onCloseDrawer]);
+    }, [drawerOpen, onCloseDrawer]);
 
     const showAur = selectedDistro === 'arch' && hasAurPackages;
     const distroDisplayName = distros.find(d => d.id === selectedDistro)?.name || selectedDistro;
@@ -136,7 +132,7 @@ export function CommandFooter({
                 case 'Tab':
                     e.preventDefault();
                     if (selectedCount > 0) {
-                        if (drawerOpen) closeDrawer();
+                        if (drawerOpen) onCloseDrawer();
                         else onOpenDrawer();
                     }
                     break;
@@ -164,8 +160,7 @@ export function CommandFooter({
             {/* Command Drawer */}
             <CommandDrawer
                 isOpen={drawerOpen}
-                isClosing={drawerClosing}
-                onClose={closeDrawer}
+                onClose={onCloseDrawer}
                 command={command}
                 selectedCount={selectedCount}
                 selectedDistro={selectedDistro}
@@ -187,7 +182,7 @@ export function CommandFooter({
                 className="fixed bottom-0 left-0 right-0 p-4 glass-footer lg:hidden"
                 style={{
                     zIndex: 10,
-                    animation: 'footerSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.3s both'
+                    animation: 'footerSlideUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both'
                 }}
             >
                 <div className="relative w-[90%] max-w-6xl mx-auto">

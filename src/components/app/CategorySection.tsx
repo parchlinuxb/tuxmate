@@ -1,6 +1,7 @@
 'use client';
 
 import { memo, useRef, useLayoutEffect, useEffect } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import gsap from 'gsap';
 import { type DistroId, type AppData, type Category } from '@/lib/data';
 import { analytics } from '@/lib/analytics';
@@ -44,6 +45,7 @@ const categoryColors: Record<Category, string> = {
     'Dev: Tools': 'slate',
     'Terminal': 'zinc',
     'CLI Tools': 'gray',
+    'AI Tools': 'fuchsia',
 };
 
 function CategorySectionComponent({
@@ -82,6 +84,12 @@ function CategorySectionComponent({
         const header = section.querySelector('.category-header');
         const items = section.querySelectorAll('.app-item');
 
+        if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            gsap.set(items, { clearProps: 'all' });
+            gsap.set(header, { clearProps: 'all' });
+            return;
+        }
+
         requestAnimationFrame(() => {
             gsap.set(header, { clipPath: 'inset(0 100% 0 0)' });
             gsap.set(items, { y: -15, opacity: 0, force3D: true });
@@ -109,10 +117,23 @@ function CategorySectionComponent({
     useEffect(() => {
         if (categoryApps.length !== prevAppCount.current && sectionRef.current) {
             const items = sectionRef.current.querySelectorAll('.app-item');
-            gsap.set(items, { y: 0, opacity: 1, clearProps: 'all' });
+            gsap.set(items, { y: 0, opacity: 1 });
         }
         prevAppCount.current = categoryApps.length;
     }, [categoryApps.length]);
+
+    const wasExpanded = useRef(isExpanded);
+    useEffect(() => {
+        // Re-expanding a collapsed category remounts the app items, which start
+        // hidden by the .app-item initial-state CSS. Reveal them (the entrance
+        // animation only runs once on first mount). Inline styles are required so
+        // they override the CSS initial state (clearProps would re-hide them).
+        if (isExpanded && !wasExpanded.current && sectionRef.current) {
+            const items = sectionRef.current.querySelectorAll('.app-item');
+            gsap.set(items, { y: 0, opacity: 1 });
+        }
+        wasExpanded.current = isExpanded;
+    }, [isExpanded]);
 
     return (
         <div ref={sectionRef} className="mb-3 md:mb-5 category-section">
@@ -133,37 +154,44 @@ function CategorySectionComponent({
                 selectedCount={selectedInCategory}
                 onFocus={onCategoryFocus}
             />
-            <div
-                className={`overflow-hidden transition-all duration-[400ms] ${isExpanded ? 'max-h-[2000px] opacity-100' : 'max-h-0 opacity-0'}`}
-                style={{ transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)' }}
-            >
-                <div className="space-y-0.5 pt-0.5 pb-1">
-                    {categoryApps.map((app) => (
-                        <AppItem
-                            key={app.id}
-                            app={app}
-                            isSelected={selectedApps.has(app.id)}
-                            isAvailable={isAppAvailable(app.id)}
-                            isFocused={focusedType === 'app' && focusedId === app.id}
-                            selectedDistro={selectedDistro}
-                            onToggle={() => toggleApp(app.id)}
-                            onTooltipEnter={onTooltipEnter}
-                            onTooltipLeave={onTooltipLeave}
-                            onFocus={() => onAppFocus?.(app.id)}
-                            color={color}
-                            isVerified={
-                                selectedDistro === 'flatpak' &&
-                                isVerified?.(selectedDistro, app.targets?.[selectedDistro] || '') || false
-                            }
-                            verificationSource={
-                                selectedDistro === 'flatpak'
-                                    ? getVerificationSource?.(selectedDistro, app.targets?.[selectedDistro] || '') || null
-                                    : null
-                            }
-                        />
-                    ))}
-                </div>
-            </div>
+            <AnimatePresence initial={false}>
+                {isExpanded && (
+                    <motion.div
+                        className="overflow-hidden"
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ type: 'spring', bounce: 0, duration: 0.4 }}
+                    >
+                        <div className="space-y-1 pt-0.5 pb-1">
+                            {categoryApps.map((app) => (
+                                <AppItem
+                                    key={app.id}
+                                    app={app}
+                                    isSelected={selectedApps.has(app.id)}
+                                    isAvailable={isAppAvailable(app.id)}
+                                    isFocused={focusedType === 'app' && focusedId === app.id}
+                                    selectedDistro={selectedDistro}
+                                    onToggle={() => toggleApp(app.id)}
+                                    onTooltipEnter={onTooltipEnter}
+                                    onTooltipLeave={onTooltipLeave}
+                                    onFocus={() => onAppFocus?.(app.id)}
+                                    color={color}
+                                    isVerified={
+                                        selectedDistro === 'flatpak' &&
+                                        isVerified?.(selectedDistro, app.targets?.[selectedDistro] || '') || false
+                                    }
+                                    verificationSource={
+                                        selectedDistro === 'flatpak'
+                                            ? getVerificationSource?.(selectedDistro, app.targets?.[selectedDistro] || '') || null
+                                            : null
+                                    }
+                                />
+                            ))}
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
         </div>
     );
 }

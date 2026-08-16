@@ -1,7 +1,9 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
+import { useI18n } from '@/hooks/useI18n';
 
 interface AurFloatingCardProps {
     show: boolean;
@@ -12,7 +14,7 @@ interface AurFloatingCardProps {
     setSelectedHelper: (helper: 'yay' | 'paru') => void;
 }
 
-// Floating cards that ask Arch users about their AUR helper (yay vs paru drama)
+// Asks Arch users which AUR helper they have (installed by default = paru)
 export function AurFloatingCard({
     show,
     aurAppNames,
@@ -22,247 +24,115 @@ export function AurFloatingCard({
     setSelectedHelper,
 }: AurFloatingCardProps) {
     const [dismissed, setDismissed] = useState(false);
-    const [isExiting, setIsExiting] = useState(false);
-    const [showConfirmation, setShowConfirmation] = useState(false);
-    // Track if user has answered the first question
-    const [hasAnswered, setHasAnswered] = useState<boolean | null>(null);
-    // Track if user has selected a helper (completed flow)
-    const [helperChosen, setHelperChosen] = useState(false);
-    // Track if user has interacted (dismissed or selected) to prevent nagging - use ref to persist
-    const userInteractedRef = useRef(false);
+    const [confirmed, setConfirmed] = useState(false);
+    const interacted = useRef(false);
+    const { t } = useI18n();
 
-    // Reset when new AUR packages appear, BUT ONLY if user hasn't interacted yet
+    // Reset when new AUR packages appear, but only if the user hasn't interacted yet
     useEffect(() => {
-        if (show && aurAppNames.length > 0 && !userInteractedRef.current) {
+        if (show && aurAppNames.length > 0 && !interacted.current) {
             setDismissed(false);
-            setIsExiting(false);
-            setShowConfirmation(false);
-            setHelperChosen(false);
-            setHasAnswered(null);
+            setConfirmed(false);
         }
     }, [aurAppNames.length, show]);
 
-    if (!show || dismissed) return null;
-
-    const handleFirstAnswer = (hasHelper: boolean) => {
-        setHasYayInstalled(hasHelper);
-        setHasAnswered(hasHelper);
-    };
+    // Auto-dismiss after a helper is confirmed
+    useEffect(() => {
+        if (!confirmed) return;
+        const timer = setTimeout(() => setDismissed(true), 2800);
+        return () => clearTimeout(timer);
+    }, [confirmed]);
 
     const handleHelperSelect = (helper: 'yay' | 'paru') => {
+        interacted.current = true;
         setSelectedHelper(helper);
-        setHelperChosen(true);
-        userInteractedRef.current = true; // Don't ask again
-
-        // Start exit animation after a brief moment
-        setTimeout(() => {
-            setIsExiting(true);
-            setTimeout(() => {
-                setShowConfirmation(true);
-            }, 250);
-        }, 400);
+        setConfirmed(true);
     };
 
-    const handleDismiss = () => {
-        userInteractedRef.current = true; // Don't ask again
-        setIsExiting(true);
-        setTimeout(() => {
-            setDismissed(true);
-            setIsExiting(false);
-        }, 200);
+    const handleNoHelper = () => {
+        interacted.current = true;
+        setHasYayInstalled(false);
+        setConfirmed(true);
     };
-
-    const handleConfirmationDismiss = () => {
-        setDismissed(true);
-    };
-
-    // Show confirmation message after selecting helper, auto-dismiss after 3s
-    if (showConfirmation) {
-        // Auto dismiss after 3 seconds
-        setTimeout(() => {
-            setDismissed(true);
-        }, 3000);
-
-        return (
-            <div className="fixed top-4 right-4 z-30">
-                <p
-                    className="text-[13px] text-[var(--text-muted)]"
-                    style={{
-                        animation: 'slideInFromRight 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards'
-                    }}
-                >
-                    You can change this later in preview tab
-                </p>
-            </div>
-        );
-    }
-
-    // Hide cards while exiting
-    if (isExiting && helperChosen) {
-        return (
-            <div className="fixed top-4 right-4 z-30 flex flex-col gap-3 items-end">
-                <div
-                    className="w-72 bg-[var(--bg-secondary)] backdrop-blur-xl border border-[var(--border-primary)]/60 rounded-2xl shadow-xl shadow-black/10 overflow-hidden"
-                    style={{ animation: 'slideOutToRight 0.25s ease-out forwards' }}
-                >
-                    <div className="p-4" />
-                </div>
-                {hasAnswered !== null && (
-                    <div
-                        className="w-72 bg-[var(--bg-secondary)] backdrop-blur-xl border border-[var(--border-primary)]/60 rounded-2xl shadow-xl shadow-black/10 overflow-hidden"
-                        style={{ animation: 'slideOutToRight 0.2s ease-out forwards' }}
-                    >
-                        <div className="p-4" />
-                    </div>
-                )}
-            </div>
-        );
-    }
 
     return (
-        <div className="fixed top-4 right-4 z-30 flex flex-col gap-3 items-end">
-            {/* Card 1: Do you have an AUR helper? */}
-            <div
-                className={`
-                    w-72 bg-[var(--bg-secondary)] backdrop-blur-xl 
-                    border border-[var(--border-primary)]/60 
-                    rounded-2xl shadow-xl shadow-black/10
-                    overflow-hidden
-                    transition-[box-shadow,border-color] duration-200
-                `}
-                style={{
-                    animation: isExiting
-                        ? 'slideOutToRight 0.2s ease-out forwards'
-                        : 'slideInFromRight 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards'
-                }}
-            >
-                {/* Header */}
-                <div className="px-4 py-3 flex items-start justify-between gap-3">
-                    <div className="flex-1">
-                        <p className="text-[11px] text-[var(--text-muted)] tracking-wide uppercase mb-1">
-                            {aurAppNames.length} AUR package{aurAppNames.length !== 1 ? 's' : ''}
-                        </p>
-                        <p className="text-[15px] text-[var(--text-primary)] font-medium leading-snug">
-                            Do you have an AUR helper?
-                        </p>
-                    </div>
-                    <button
-                        onClick={handleDismiss}
-                        className="text-[var(--text-muted)]/60 hover:text-[var(--text-primary)] transition-colors duration-150 p-1 -mr-1 -mt-1 rounded-lg hover:bg-[var(--bg-hover)]"
-                        title="Dismiss"
-                    >
-                        <X className="w-4 h-4" />
-                    </button>
-                </div>
-
-                {/* Buttons */}
-                <div className="px-4 pb-3 flex gap-2">
-                    <button
-                        onClick={() => handleFirstAnswer(true)}
-                        className={`
-                            flex-1 py-2 px-4 rounded-xl text-sm font-medium 
-                            transition-[background-color,color] duration-200 ease-out
-                            ${hasAnswered === true
-                                ? 'bg-[var(--text-primary)] text-[var(--bg-primary)] shadow-sm'
-                                : 'bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-                            }
-                        `}
-                    >
-                        Yes
-                    </button>
-                    <button
-                        onClick={() => handleFirstAnswer(false)}
-                        className={`
-                            flex-1 py-2 px-4 rounded-xl text-sm font-medium 
-                            transition-[background-color,color] duration-200 ease-out
-                            ${hasAnswered === false
-                                ? 'bg-[var(--text-primary)] text-[var(--bg-primary)] shadow-sm'
-                                : 'bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-                            }
-                        `}
-                    >
-                        No
-                    </button>
-                </div>
-
-                {/* Hint */}
-                <div className="px-4 pb-3 -mt-1">
-                    <p className="text-[10px] text-[var(--text-muted)]/50 leading-relaxed">
-                        Change anytime in preview window
-                    </p>
-                </div>
-            </div>
-
-            {/* Card 2: Which helper? (appears after first answer) */}
-            {hasAnswered !== null && (
-                <div
-                    className={`
-                        w-72 bg-[var(--bg-secondary)] backdrop-blur-xl 
-                        border border-[var(--border-primary)]/60 
-                        rounded-2xl shadow-xl shadow-black/10
-                        overflow-hidden
-                    `}
-                    style={{
-                        animation: isExiting
-                            ? 'slideOutToRight 0.15s ease-out forwards'
-                            : 'slideInFromRightSecond 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) 0.05s forwards',
-                        opacity: 0
-                    }}
+        <AnimatePresence>
+            {show && aurAppNames.length > 0 && !dismissed && (
+                <motion.div
+                    className="fixed top-4 right-4 z-30 w-72"
+                    initial={{ x: 80, opacity: 0 }}
+                    animate={{ x: 0, opacity: 1 }}
+                    exit={{ x: 80, opacity: 0 }}
+                    transition={{ type: 'spring', bounce: 0, duration: 0.4 }}
                 >
-                    {/* Header */}
-                    <div className="px-4 py-3 flex items-center justify-between gap-3">
-                        <p className="text-[15px] text-[var(--text-primary)] font-medium">
-                            {hasAnswered
-                                ? 'Which one do you have?'
-                                : 'Which one to install?'
-                            }
-                        </p>
-                        <button
-                            onClick={handleDismiss}
-                            className="text-[var(--text-muted)]/60 hover:text-[var(--text-primary)] transition-colors duration-150 p-1 -mr-1 rounded-lg hover:bg-[var(--bg-hover)]"
-                            title="Dismiss"
-                        >
-                            <X className="w-4 h-4" />
-                        </button>
-                    </div>
+                    <div className="bg-[var(--bg-secondary)] backdrop-blur-xl border border-[var(--border-primary)]/60 rounded-2xl shadow-xl shadow-black/10 overflow-hidden">
+                        {/* Header */}
+                        <div className="px-4 py-3 flex items-start justify-between gap-3">
+                            <div className="flex-1">
+                                <p className="text-[11px] text-[var(--text-muted)] tracking-wide uppercase mb-1">
+                                    {aurAppNames.length} AUR package{aurAppNames.length !== 1 ? 's' : ''}
+                                </p>
+                                {confirmed ? (
+                                    <p className="text-[13px] text-[var(--text-primary)] font-medium leading-snug">
+                                        {hasYayInstalled
+                                            ? `${selectedHelper} selected`
+                                            : t.aur.noHelperSelected}
+                                    </p>
+                                ) : (
+                                    <p className="text-[15px] text-[var(--text-primary)] font-medium leading-snug">
+                                        {t.aur.whichHelper}
+                                    </p>
+                                )}
+                            </div>
+                            <button
+                                onClick={() => { interacted.current = true; setDismissed(true); }}
+                                className="text-[var(--text-muted)]/60 hover:text-[var(--text-primary)] transition-colors duration-150 p-1 -mr-1 -mt-1 rounded-lg hover:bg-[var(--bg-hover)]"
+                                aria-label="Dismiss"
+                            >
+                                <X className="w-4 h-4" />
+                            </button>
+                        </div>
 
-                    {/* Helper selection */}
-                    <div className="px-4 pb-4 flex gap-2">
-                        <button
-                            onClick={() => handleHelperSelect('paru')}
-                            className={`
-                                flex-1 py-2.5 px-4 rounded-xl text-sm font-medium 
-                                transition-[background-color,color] duration-200 ease-out
-                                ${selectedHelper === 'paru' && helperChosen
-                                    ? 'bg-[var(--text-primary)] text-[var(--bg-primary)] shadow-sm'
-                                    : 'bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-                                }
-                            `}
-                        >
-                            <span className="block font-semibold">paru</span>
-                            <span className={`block text-[10px] mt-0.5 ${selectedHelper === 'paru' && helperChosen ? 'opacity-70' : 'opacity-50'}`}>
-                                recommended
-                            </span>
-                        </button>
-                        <button
-                            onClick={() => handleHelperSelect('yay')}
-                            className={`
-                                flex-1 py-2.5 px-4 rounded-xl text-sm font-medium 
-                                transition-[background-color,color] duration-200 ease-out
-                                ${selectedHelper === 'yay' && helperChosen
-                                    ? 'bg-[var(--text-primary)] text-[var(--bg-primary)] shadow-sm'
-                                    : 'bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-                                }
-                            `}
-                        >
-                            <span className="block font-semibold">yay</span>
-                            <span className={`block text-[10px] mt-0.5 ${selectedHelper === 'yay' && helperChosen ? 'opacity-70' : 'opacity-50'}`}>
-                                go-based
-                            </span>
-                        </button>
+                        {!confirmed ? (
+                            <>
+                                {/* Helper selection */}
+                                <div className="px-4 pb-3 flex gap-2">
+                                    <button
+                                        onClick={() => handleHelperSelect('paru')}
+                                        className="flex-1 py-2.5 px-4 rounded-xl text-sm font-medium transition-[background-color,color] duration-200 ease-out bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                                    >
+                                        <span className="block font-semibold">paru</span>
+                                        <span className="block text-[10px] mt-0.5 opacity-50">{t.aur.paruRecommended}</span>
+                                    </button>
+                                    <button
+                                        onClick={() => handleHelperSelect('yay')}
+                                        className="flex-1 py-2.5 px-4 rounded-xl text-sm font-medium transition-[background-color,color] duration-200 ease-out bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] cursor-pointer"
+                                    >
+                                        <span className="block font-semibold">yay</span>
+                                        <span className="block text-[10px] mt-0.5 opacity-50">{t.aur.yayDesc}</span>
+                                    </button>
+                                </div>
+
+                                {/* Not installed link */}
+                                <div className="px-4 pb-3 -mt-0.5">
+                                    <button
+                                        onClick={handleNoHelper}
+                                        className="text-[10px] text-[var(--text-muted)]/60 hover:text-[var(--text-primary)] transition-colors cursor-pointer underline decoration-dotted underline-offset-2"
+                                    >
+                                        {t.aur.iDontHave}
+                                    </button>
+                                </div>
+                            </>
+                        ) : (
+                            <div className="px-4 pb-3">
+                                <p className="text-[10px] text-[var(--text-muted)]/60 leading-relaxed">
+                                    {t.aur.changeAnytime}
+                                </p>
+                            </div>
+                        )}
                     </div>
-                </div>
+                </motion.div>
             )}
-        </div>
+        </AnimatePresence>
     );
 }

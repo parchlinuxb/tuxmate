@@ -2,7 +2,7 @@
 
 import { memo } from 'react';
 import { Check } from 'lucide-react';
-import { distros, type DistroId, type AppData } from '@/lib/data';
+import { distros, getIconUrl, type DistroId, type AppData } from '@/lib/data';
 import { analytics } from '@/lib/analytics';
 import { isAurPackage } from '@/lib/aur';
 import { useI18n } from '@/hooks/useI18n';
@@ -59,10 +59,21 @@ export const AppItem = memo(function AppItem({
     const { t, fmt } = useI18n();
     const getUnavailableText = () => {
         const distroName = distros.find(d => d.id === selectedDistro)?.name || '';
-        return app.unavailableReason || fmt(t.search.notAvailableIn, { distro: distroName });
+        let msg = app.unavailableReason || fmt(t.search.notAvailableIn, { distro: distroName });
+        if (app.note) {
+            msg = msg ? `${msg} — ${app.note}` : app.note;
+        }
+        return msg;
     };
 
     const isAur = selectedDistro === 'arch' && app.targets?.arch && isAurPackage(app.targets.arch);
+    const nativeTarget = selectedDistro === 'arch'
+        ? (app.targets?.arch || app.targets?.flatpak)
+        : app.targets?.[selectedDistro];
+    const universalTarget = !nativeTarget
+        ? (app.targets?.npm ? 'npm' : app.targets?.script ? 'script' : null)
+        : null;
+
     const hexColor = COLOR_MAP[color] || COLOR_MAP['gray'];
     const checkboxColor = isAur ? '#1793d1' : hexColor;
 
@@ -71,11 +82,11 @@ export const AppItem = memo(function AppItem({
             data-nav-id={`app:${app.id}`}
             role="checkbox"
             aria-checked={isSelected}
-             aria-label={isAvailable ? app.name : `${app.name} (${t.search.notAvailable})`}
+            aria-label={isAvailable ? app.name : `${app.name} (${t.search.notAvailable})`}
             aria-disabled={!isAvailable}
-            className={`app-item group w-full flex items-center gap-3 py-2 px-3 outline-none transition-all duration-150
+            className={`app-item group w-full flex items-center gap-3 py-[7px] px-3 outline-none transition-all duration-150
         ${isFocused ? 'border-l-2 shadow-sm' : 'border-l-2 border-transparent'}
-        ${!isAvailable ? 'opacity-40 grayscale-[30%]' : 'hover:bg-[color-mix(in_srgb,var(--item-color),transparent_92%)] cursor-pointer active:scale-[0.98]'}`}
+        ${!isAvailable ? 'opacity-40 grayscale-[30%]' : 'hover:bg-[color-mix(in_srgb,var(--item-color),transparent_90%)] cursor-pointer active:scale-[0.98]'}`}
             style={{
                 transition: 'background-color 0.15s, color 0.5s, transform 0.1s',
                 borderColor: isFocused ? hexColor : 'transparent',
@@ -96,23 +107,26 @@ export const AppItem = memo(function AppItem({
                     }
                 }
             }}
-            onMouseEnter={(e) => onTooltipEnter(app.description, e)}
+            onMouseEnter={(e) => onTooltipEnter(app.note ? `${app.description} — ${app.note}` : app.description, e)}
             onMouseLeave={() => onTooltipLeave()}
         >
             <div
-                className={`w-5 h-5 rounded-md border-2 flex items-center justify-center shrink-0 transition-all duration-150 ${!isAvailable ? 'border-dashed opacity-50' : ''}`}
+                className={`w-5 h-5 rounded border-2 flex items-center justify-center shrink-0 transition-all duration-150 ${!isAvailable ? 'border-dashed opacity-50' : ''}`}
                 style={{
                     borderColor: isSelected || isAur ? checkboxColor : 'var(--border-secondary)',
                     backgroundColor: isSelected ? checkboxColor : 'transparent',
                 }}
             >
-                {isSelected && <Check className="w-3 h-3 text-white check-animate" strokeWidth={3} />}
+                {isSelected && <Check className="w-3.5 h-3.5 text-white check-animate" strokeWidth={3} />}
             </div>
-            <AppIcon url={app.iconUrl} name={app.name} />
-            <div className="flex-1 flex items-baseline gap-1.5 min-w-0 overflow-hidden">
+            <AppIcon url={getIconUrl(app.icon)} name={app.name} />
+            <div className="flex-1 flex items-center gap-2 min-w-0 overflow-hidden whitespace-nowrap">
                 <span
-                    className={`text-sm font-medium truncate ${!isAvailable ? 'text-[var(--text-muted)]' : isSelected ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}
+                    className={`truncate min-w-0 ${!isAvailable ? 'text-[var(--text-muted)]' : isSelected ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]'}`}
                     style={{
+                        fontSize: '20px',
+                        fontWeight: 500,
+                        lineHeight: 1.2,
                         transition: 'color 0.5s',
                         textRendering: 'geometricPrecision',
                         WebkitFontSmoothing: 'antialiased'
@@ -121,13 +135,36 @@ export const AppItem = memo(function AppItem({
                     {app.name}
                 </span>
                 {isAur && (
-                    <span className="text-[10px] font-semibold px-1 rounded bg-[#1793d1]/10 text-[#1793d1] shrink-0 leading-none py-0.5">
-                        {t.appBadge.aur}
-                    </span>
+                    <svg
+                        className="ml-1.5 w-3 h-3 shrink-0 opacity-80"
+                        viewBox="0 0 24 24"
+                        fill="#1793d1"
+                        role="img"
+                        aria-label={t.appBadge.aur}
+                    >
+                        <title>{t.appBadge.aur}</title>
+                        <path d="M12 0c-.39 0-.77.126-1.11.365a2.22 2.22 0 0 0-.82 1.056L0 24h4.15l2.067-5.58h11.666L19.95 24h4.05L13.91 1.42A2.24 2.24 0 0 0 12 0zm0 4.542l5.77 15.548H6.23l5.77-15.548z" />
+                    </svg>
                 )}
                 {selectedDistro === 'arch' && app.targets?.flatpak && !app.targets?.arch && (
                     <span className="text-[10px] font-semibold px-1 rounded bg-blue-500/10 text-blue-400 shrink-0 leading-none py-0.5">
                         {t.appBadge.flatpak}
+                    </span>
+                )}
+                {universalTarget && (
+                    <span
+                        className="ml-1 px-2 py-[1px] text-[10px] font-bold uppercase rounded-sm border opacity-80 shrink-0 leading-none whitespace-nowrap"
+                        style={{ color: hexColor, borderColor: hexColor }}
+                        onMouseEnter={(e) => {
+                            e.stopPropagation();
+                            onTooltipEnter(fmt(t.appBadge.installedVia, { target: universalTarget }), e);
+                        }}
+                        onMouseLeave={(e) => {
+                            e.stopPropagation();
+                            onTooltipLeave();
+                        }}
+                    >
+                        {universalTarget}
                     </span>
                 )}
                 {isVerified && verificationSource && (
@@ -142,14 +179,20 @@ export const AppItem = memo(function AppItem({
                     </svg>
                 )}
             </div>
-            {!isAvailable && (
+            {(!isAvailable || universalTarget) && (
                 <div
                     className="relative shrink-0 cursor-help"
-                    onMouseEnter={(e) => { e.stopPropagation(); onTooltipEnter(getUnavailableText(), e); }}
+                    onMouseEnter={(e) => {
+                        e.stopPropagation();
+                        const iconText = universalTarget
+                            ? `${fmt(t.appBadge.installedVia, { target: universalTarget })}${app.note ? ` — ${app.note}` : ''}`
+                            : getUnavailableText();
+                        onTooltipEnter(iconText, e);
+                    }}
                     onMouseLeave={(e) => { e.stopPropagation(); onTooltipLeave(); }}
                 >
                     <svg
-                        className="w-4 h-4 text-[var(--text-muted)] transition-all duration-300 hover:text-[var(--accent)] hover:rotate-12 hover:scale-110"
+                        className={`w-[18px] h-[18px] transition-[color,transform] duration-300 hover:rotate-[360deg] hover:scale-110 ${universalTarget ? 'text-amber-600/40 hover:text-amber-500/60' : 'text-[var(--text-muted)]'}`}
                         style={{ color: isFocused ? hexColor : undefined }}
                         viewBox="0 0 24 24"
                         fill="currentColor"

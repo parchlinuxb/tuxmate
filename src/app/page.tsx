@@ -1,7 +1,8 @@
 'use client';
 
 import { useState, useMemo, useCallback, useRef, useLayoutEffect, useEffect } from 'react';
-import { X } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { X, Search } from 'lucide-react';
 import gsap from 'gsap';
 
 // Hooks
@@ -10,17 +11,18 @@ import { useDelayedTooltip } from '@/hooks/useDelayedTooltip';
 import { useKeyboardNavigation, type NavItem } from '@/hooks/useKeyboardNavigation';
 import { useVerification } from '@/hooks/useVerification';
 import { useI18n } from '@/hooks/useI18n';
+import { useToast } from '@/hooks/useToast';
+import { usePresets, type Preset } from '@/hooks/usePresets';
 
 // Data
-import { categories, getAppsByCategory, getNixPackages, hasNixPackages } from '@/lib/data';
+import { categories, apps, distros, getAppsByCategory, getNixPackages, hasNixPackages, type DistroId } from '@/lib/data';
 
 // Components
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { HowItWorks, GitHubLink, ContributeLink } from '@/components/header';
-import { DistroSelector } from '@/components/distro';
 import { CategorySection } from '@/components/app';
 import { CommandFooter } from '@/components/command';
-import { Tooltip, GlobalStyles, LoadingSkeleton } from '@/components/common';
+import { Tooltip, GlobalStyles, LoadingSkeleton, Toast } from '@/components/common';
 import { Sidebar } from '@/components/sidebar';
 import { LocaleToggle } from '@/components/i18n';
 import LogoBg from '@/components/app/LogoBg';
@@ -49,9 +51,15 @@ export default function Home() {
         unfreeAppNames,
         hasFlatpakPackages,
         flatpakAppNames,
+        replaceSelection,
+        addApps,
     } = useLinuxInit();
 
     const { isVerified, getVerificationSource } = useVerification();
+
+    // Forgiving actions (toast with undo)
+    const { toast, show: showToast, dismiss: dismissToast } = useToast();
+    const { presets, savePreset, deletePreset } = usePresets();
 
     // Search state
     const [searchQuery, setSearchQuery] = useState('');
@@ -93,7 +101,7 @@ export default function Home() {
             .filter(c => c.apps.length > 0);
     }, [searchQuery]);
 
-    const COLUMN_COUNT = 5;
+    const COLUMN_COUNT = 4;
 
     const columns = useMemo(() => {
         const cols: Array<typeof allCategoriesWithApps> = Array.from({ length: COLUMN_COUNT }, () => []);
@@ -142,6 +150,10 @@ export default function Home() {
 
     useLayoutEffect(() => {
         if (!headerRef.current || !isHydrated) return;
+        if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            gsap.set(headerRef.current.querySelectorAll('.header-animate, .header-controls'), { clearProps: 'all' });
+            return;
+        }
 
         const header = headerRef.current;
         const title = header.querySelector('.header-animate');
@@ -199,16 +211,59 @@ export default function Home() {
 
     // Drawer state
     const [drawerOpen, setDrawerOpen] = useState(false);
-    const [drawerClosing, setDrawerClosing] = useState(false);
 
     const openDrawer = useCallback(() => setDrawerOpen(true), []);
-    const closeDrawer = useCallback(() => {
-        setDrawerClosing(true);
-        setTimeout(() => {
-            setDrawerOpen(false);
-            setDrawerClosing(false);
-        }, 250);
-    }, []);
+    const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+
+    // Distro switch with undo for pruned apps
+    const handleDistroSelect = useCallback((id: DistroId) => {
+        if (id === selectedDistro) return;
+        const removed: string[] = [];
+        selectedApps.forEach(appId => {
+            const app = apps.find(a => a.id === appId);
+            if (!app) return;
+            if (id === 'arch') {
+                if (app.targets['arch'] == null && app.targets['flatpak'] == null) removed.push(appId);
+            } else if (app.targets[id] == null) {
+                removed.push(appId);
+            }
+        });
+        setSelectedDistro(id);
+        if (removed.length > 0) {
+            const distroName = distros.find(d => d.id === id)?.name || id;
+            showToast(
+                fmt(t.toast.appsRemoved, { count: removed.length, distro: distroName }),
+                { label: t.toast.undo, onClick: () => addApps(removed) }
+            );
+        }
+    }, [selectedDistro, selectedApps, setSelectedDistro, addApps, showToast, fmt, t]);
+
+    const handleClearAll = useCallback(() => {
+        if (selectedApps.size === 0) return;
+        const prev = [...selectedApps];
+        clearAll();
+        showToast(
+            fmt(t.toast.cleared, { count: prev.length }),
+            { label: t.toast.undo, onClick: () => addApps(prev) }
+        );
+    }, [selectedApps, clearAll, addApps, showToast, fmt, t]);
+
+    const handleSavePreset = useCallback((name: string) => {
+        if (selectedApps.size === 0) return;
+        const preset = savePreset(name, [...selectedApps]);
+        showToast(fmt(t.toast.presetSaved, { name: preset.name }));
+    }, [selectedApps, savePreset, showToast, fmt, t]);
+
+    const handleApplyPreset = useCallback((preset: Preset) => {
+        replaceSelection(preset.apps);
+        showToast(fmt(t.toast.presetApplied, { name: preset.name }));
+    }, [replaceSelection, showToast, fmt, t]);
+
+    const handleDeletePreset = useCallback((id: string) => {
+        const preset = presets.find(p => p.id === id);
+        deletePreset(id);
+        if (preset) showToast(fmt(t.toast.presetDeleted, { name: preset.name }));
+    }, [presets, deletePreset, showToast, fmt, t]);
 
     useEffect(() => {
         if (!drawerOpen) return;
@@ -240,13 +295,14 @@ export default function Home() {
             <LogoBg />
             <GlobalStyles />
             <Tooltip tooltip={tooltip} onEnter={onTooltipEnter} onLeave={onTooltipLeave} />
+            <Toast toast={toast} onDismiss={dismissToast} />
 
             <Sidebar
                 selectedDistro={selectedDistro}
-                onDistroSelect={(id) => setSelectedDistro(id)}
+                onDistroSelect={handleDistroSelect}
                 selectedApps={selectedApps}
                 selectedCount={selectedCount}
-                clearAll={clearAll}
+                clearAll={handleClearAll}
                 command={generatedCommand}
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
@@ -261,6 +317,10 @@ export default function Home() {
                 flatpakAppNames={flatpakAppNames}
                 onOpenDrawer={openDrawer}
                 activeShortcut={activeShortcut}
+                presets={presets}
+                onSavePreset={handleSavePreset}
+                onApplyPreset={handleApplyPreset}
+                onDeletePreset={handleDeletePreset}
             />
 
             {/* Header - mobile only */}
@@ -307,7 +367,7 @@ export default function Home() {
                                     <>
                                         <span className="text-[var(--text-muted)] opacity-30 hidden sm:inline">·</span>
                                         <button
-                                            onClick={clearAll}
+                                            onClick={handleClearAll}
                                             className="group flex items-center gap-1.5 text-sm text-[var(--text-muted)] hover:text-rose-500 transition-colors duration-300"
                                         >
                                             <X className="w-4 h-4 transition-transform duration-300 group-hover:rotate-90" />
@@ -348,7 +408,31 @@ export default function Home() {
                             </button>
                         </div>
                     )}
-                    <div className="grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-4 sm:gap-x-8">
+                    {searchQuery && totalResults === 0 && (
+                        <motion.div
+                            className="flex flex-col items-center justify-center text-center py-16 px-4"
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ type: 'spring', bounce: 0, duration: 0.4 }}
+                        >
+                            <div className="w-14 h-14 rounded-2xl bg-[var(--bg-tertiary)] flex items-center justify-center mb-4">
+                                <Search className="w-6 h-6 text-[var(--text-muted)]" />
+                            </div>
+                            <p className="text-base font-semibold text-[var(--text-primary)]">
+                                {t.search.noResults} &ldquo;{searchQuery}&rdquo;
+                            </p>
+                            <p className="text-sm text-[var(--text-muted)] mt-1.5 mb-5">
+                                {t.search.noResultsHint}
+                            </p>
+                            <button
+                                onClick={() => { setSearchQuery(''); searchInputRef.current?.focus(); }}
+                                className="px-4 py-2 rounded-xl bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors text-sm font-medium cursor-pointer"
+                            >
+                                {t.search.clear}
+                            </button>
+                        </motion.div>
+                    )}
+                    <div className={`grid sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 sm:gap-x-8 items-start ${searchQuery && totalResults === 0 ? 'hidden' : ''}`}>
                         {columns.map((columnCategories, colIdx) => {
                             let globalIdx = 0;
                             for (let c = 0; c < colIdx; c++) {
@@ -402,13 +486,12 @@ export default function Home() {
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
                 searchInputRef={searchInputRef}
-                clearAll={clearAll}
+                clearAll={handleClearAll}
                 selectedHelper={selectedHelper}
                 setSelectedHelper={setSelectedHelper}
                 nixPackages={nixPackages}
                 showNixGenerator={showNixGenerator}
                 drawerOpen={drawerOpen}
-                drawerClosing={drawerClosing}
                 onOpenDrawer={openDrawer}
                 onCloseDrawer={closeDrawer}
             />

@@ -47,6 +47,7 @@ export const KNOWN_AUR_PACKAGES = new Set([
     // VPN
     'proton-vpn-gtk-app',
     'mullvad-vpn-bin',
+    'carburetor',
 
     // File Sharing
     'localsend-bin',
