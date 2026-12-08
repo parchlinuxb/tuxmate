@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Copy, Download, X, Search, ChevronDown, Github, Heart, Eye, Terminal, Trash2, Bookmark, BookmarkPlus } from 'lucide-react';
 import { distros, type DistroId } from '@/lib/data';
 import { generateInstallScript } from '@/lib/generateInstallScript';
+import { buildPastorBulkUri } from '@/lib/pastor';
 import { analytics } from '@/lib/analytics';
 import { useI18n } from '@/hooks/useI18n';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
@@ -347,6 +348,21 @@ export function Sidebar({
                             <span>{t.sidebar.download}</span>
                         </button>
                     </div>
+
+                    <button
+                        type="button"
+                        disabled={selectedCount === 0}
+                        onClick={() => {
+                            if (selectedCount === 0) return;
+                            window.location.href = buildPastorBulkUri(selectedDistro, selectedApps);
+                        }}
+                        className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-all min-h-[44px] ${selectedCount === 0
+                            ? 'opacity-30 cursor-not-allowed bg-[var(--bg-tertiary)] text-[var(--text-muted)]'
+                            : 'bg-[var(--accent)] text-[#191724] hover:opacity-90 shadow-sm'
+                            }`}
+                    >
+                        <span>{dir === 'rtl' ? 'نصب با پارچ استور' : 'Install in Parch Store'}</span>
+                    </button>
 
                     <div className="grid grid-cols-2 gap-2.5">
                         <button

@@ -330,10 +330,10 @@ export default function Home() {
                 style={{ zIndex: 1 }}
             >
                 <div className="max-w-7xl mx-auto">
-                    <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${isRtl ? 'sm:flex-row-reverse' : ''}`}>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         {/* Logo & Title */}
                         <div className="header-animate">
-                            <div className={`flex items-start gap-4 ${isRtl ? 'flex-row-reverse' : ''}`}>
+                            <div className="flex items-start gap-4">
                                 <img
                                     src="/tuxmate.png"
                                     alt={t.app.title}

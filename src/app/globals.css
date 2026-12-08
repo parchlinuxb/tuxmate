@@ -94,6 +94,7 @@ body::before {
 
 html {
     scroll-behavior: smooth;
+    overflow-x: clip;
 }
 
 ::selection {
@@ -886,7 +887,14 @@ body.theme-flash::after {
 
 [dir="rtl"] .main-with-sidebar {
     margin-left: 0;
-    margin-right: 380px;
+    margin-right: 0;
+}
+
+@media (min-width: 1024px) {
+    [dir="rtl"] .main-with-sidebar {
+        margin-left: 0;
+        margin-right: 380px;
+    }
 }
 
 @media (min-width: 1280px) {
@@ -946,6 +954,13 @@ h1, h2, h3, h4 {
 
 h1 {
     letter-spacing: -0.025em;
+}
+
+[dir="rtl"] h1,
+[dir="rtl"] h2,
+[dir="rtl"] h3,
+[dir="rtl"] h4 {
+    letter-spacing: 0;
 }
 
 /* Instant, restrained press feedback (composes with transform, safe for framer/gsap) */

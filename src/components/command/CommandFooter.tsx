@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Check, Copy, ChevronUp, Download } from 'lucide-react';
 import { distros, type DistroId, type AppData } from '@/lib/data';
 import { generateInstallScript } from '@/lib/generateInstallScript';
+import { buildPastorBulkUri } from '@/lib/pastor';
 import { analytics } from '@/lib/analytics';
 import { useTheme } from '@/hooks/useTheme';
 import { useI18n } from '@/hooks/useI18n';
@@ -256,6 +257,25 @@ export function CommandFooter({
                                 >
                                     {copied ? <Check className="w-3.5 h-3.5 shrink-0" /> : <Copy className="w-3.5 h-3.5 shrink-0" />}
                                     <span className="hidden sm:inline whitespace-nowrap text-[11px] font-medium">{copied ? t.footer.copied : t.footer.copy}</span>
+                                </button>
+
+                                {/* Install in Parch Store button */}
+                                <button
+                                    type="button"
+                                    disabled={selectedCount === 0}
+                                    onClick={() => {
+                                        if (selectedCount === 0) return;
+                                        window.location.href = buildPastorBulkUri(selectedDistro, selectedApps);
+                                    }}
+                                    className={`flex items-center gap-1.5 px-3.5 py-3.5 border-l border-[var(--border-primary)]/20 transition-all ${selectedCount > 0
+                                        ? 'bg-[var(--accent)] text-[#191724] hover:opacity-90 cursor-pointer font-semibold'
+                                        : 'text-[var(--text-muted)] opacity-40 cursor-not-allowed bg-[var(--bg-secondary)]/60'
+                                        }`}
+                                    title={isRtl ? 'نصب با پارچ استور' : 'Install in Parch Store'}
+                                >
+                                    <span className="whitespace-nowrap text-[11px]">
+                                        {isRtl ? 'پارچ استور' : 'Parch Store'}
+                                    </span>
                                 </button>
                             </div>
                         </div>
